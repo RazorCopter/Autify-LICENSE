@@ -27,7 +27,7 @@ Autify cliente (autify-api) -- HTTPS --> licenze.ghome.it
 3. Assegnare il primo a `LICENSE_SHARED_SECRET` e il secondo a `LICENSE_ADMIN_KEY`.
 4. Configurare lo stesso `LICENSE_SHARED_SECRET` negli stack Autify cliente.
 
-`LICENSE_ADMIN_KEY` deve rimanere esclusivamente su questo server e serve per gestire le licenze. Viene inoltre usata per derivare la chiave AES-256-GCM che protegge i codici licenza archiviati: modificarla rende irrecuperabili i codici gia' memorizzati, pur lasciando invariata la validazione tramite hash. La dashboard la invia al server solo durante il login e riceve un cookie di sessione `HttpOnly`; la chiave non viene memorizzata nel browser.
+La chiave amministrativa resta sul server. La dashboard la usa per ottenere un cookie di sessione HttpOnly. Per separare la rotazione amministrativa dalla cifratura dei codici, impostare `LICENSE_CODE_STORAGE_KEY`. Se il database contiene gi? codici cifrati con la vecchia chiave amministrativa, impostare come chiave di archiviazione il precedente valore amministrativo **prima** di ruotare la chiave di accesso.
 
 Le sessioni amministrative durano 8 ore per impostazione predefinita. La durata puo' essere configurata con `LICENSE_ADMIN_SESSION_HOURS` (da 1 a 168 ore). `LICENSE_ADMIN_COOKIE_SECURE` deve restare `true` quando il servizio e' pubblicato in HTTPS; puo' essere impostato a `false` esclusivamente durante test locali in HTTP.
 
@@ -76,24 +76,34 @@ Gli endpoint amministrativi continuano ad accettare l'header `X-License-Admin-Ke
 ## API operative
 
 - `GET /health`: health check pubblico.
-- `POST /admin/licenses`: crea una licenza, richiede header `X-License-Admin-Key`.
+- `POST /v1/admin/licenses`: crea una licenza, richiede header `X-License-Admin-Key`.
 - `GET /v1/admin/licenses/{code_suffix}/code`: recupera il codice completo cifrato a riposo, se disponibile.
 - `DELETE /v1/admin/licenses/{code_suffix}`: elimina definitivamente una licenza; richiede `force=true` se attiva.
-- `POST /admin/licenses/revoke`: revoca una licenza, richiede lo stesso header.
-- `POST /activate`: attivazione cifrata da parte di un'istanza Autify.
-- `POST /v1/deactivate`: permette a un'installazione on-premise di rilasciare autonomamente la propria licenza. Il codice torna disponibile per una nuova attivazione.
-- `POST /validate`: validazione cifrata da parte di un'istanza Autify.
+- `POST /v1/admin/licenses/revoke`: revoca una licenza, richiede lo stesso header.
+- `POST /v1/activate`: attivazione cifrata da parte di un'istanza Autify.
+- `POST /v1/deactivate`: permette a un'installazione on-premise di rilasciare autonomamente la propria licenza. Il codice torna disponibile per un?altra installazione con la scadenza originale. Una licenza revocata non pu? essere disattivata dal cliente.
+- `POST /v1/validate`: validazione cifrata da parte di un'istanza Autify.
 
 Consultare il codice e i test in `license_server/tests` per i payload amministrativi aggiornati.
 
 ## Test
 
 ```bash
-python -m pip install -r license_server/requirements-test.txt
-python -m pytest license_server/tests -q
+python -m pip install -r license_server/requirements.txt -r license_server/requirements-test.txt
 cd license_server
 python -m pytest tests -q
+```
 
 ## Backup
 
 Il database si trova nel volume Docker `autify_license_data` al percorso `/data/licenses.db`. Effettuare backup regolari del volume. Per una copia consistente, fermare brevemente il container o usare gli strumenti SQLite appropriati.
+
+## Credenziali per installazione
+
+Il server 1.2.1 supporta client aggiornati con credenziali individuali e risposte firmate. Configurare `LICENSE_INSTALLATION_KEYS` come oggetto JSON con nome uguale a `instance_id` e un segreto casuale distinto per valore. Impostare `LICENSE_RESPONSE_SIGNING_KEY` con un seed Ed25519 di 32 byte in esadecimale e distribuire ai client la sola chiave pubblica. Configurare `LICENSE_ALLOW_SHARED_SECRET=false` dopo la migrazione di tutti i client per rifiutare il formato precedente.
+
+Il formato aggiornato aggiunge `key_id` all?envelope. La chiave AES ? SHA-256 del segreto UTF-8. Il dato autenticato aggiuntivo AES-GCM ? il JSON compatto ASCII di `[direction, operation, key_id]`, con direzione `request` o `response` e operazione `activate`, `validate` o `deactivate`. La risposta ha una `signature` Ed25519 in Base64 URL-safe sul JSON compatto ASCII di `[operation, key_id, nonce, ciphertext]`. Il client verifica la firma e confronta il `request_nonce` decifrato con quello della richiesta in corso.
+
+## Reverse proxy
+
+Proteggere sia `/admin/` sia `/v1/admin/` con il controllo di accesso del proxy e lasciare ai client le rotte operative. Impostare `LICENSE_ALLOWED_HOSTS` con i nomi autorizzati, inclusi quelli degli health check. Applicare HTTPS e un limite di 16 KiB al corpo HTTP al proxy. Il server applica lo stesso limite prima del parsing.

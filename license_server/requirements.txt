@@ -1,6 +1,6 @@
-fastapi==0.109.2
-uvicorn==0.27.1
-pydantic==2.6.1
-cryptography>=42.0.0
-slowapi>=0.1.9
-aiofiles>=24.1.0
+fastapi==0.166.0
+starlette==1.10.0
+uvicorn==0.56.0
+pydantic==2.14.4
+cryptography==51.0.1
+slowapi==0.1.10

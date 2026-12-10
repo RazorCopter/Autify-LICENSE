@@ -1,4 +1,6 @@
 import os
+
+import pytest
 import secrets
 import sqlite3
 import time
@@ -129,6 +131,7 @@ def test_deactivation_authorization_and_reactivation(tmp_path):
         reactivation = decrypt_payload(reactivated.json(), validate_freshness=False)
         assert reactivation["valid"] is True
         assert reactivation["license_token"] != token
+        assert reactivation["expires_at"] == activation["expires_at"]
 
         revalidated = client.post(
             "/v1/validate",
@@ -140,6 +143,15 @@ def test_deactivation_authorization_and_reactivation(tmp_path):
         assert revalidated.status_code == 200
         revalidation = decrypt_payload(revalidated.json(), validate_freshness=False)
         assert revalidation["valid"] is True
+
+        assert client.post("/v1/admin/licenses/revoke", headers=headers, json={"code": code}).status_code == 200
+        rejected = client.post("/v1/deactivate", json=_request_payload(
+            license_token=reactivation["license_token"], instance_id="instance-two-12345"
+        ))
+        assert decrypt_payload(rejected.json(), validate_freshness=False)["reason"] == "unauthorized"
+        current = client.get(f"/v1/admin/licenses/{code[-6:]}", headers=headers).json()
+        assert current["status"] == "revoked"
+        assert current["expires_at"] == activation["expires_at"]
 
 
 def test_activate_rate_limit_returns_429(tmp_path):
@@ -349,8 +361,8 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         assert dashboard.status_code == 200
         assert "Gestione licenze" in dashboard.text
         assert "app-version" in dashboard.text
-        assert client.get("/health").json() == {"status": "ok", "version": "1.2.0"}
-        assert client.get("/openapi.json").json()["info"]["version"] == "1.2.0"
+        assert client.get("/health").json() == {"status": "ok", "version": "1.2.1"}
+        assert client.get("/openapi.json").json()["info"]["version"] == "1.2.1"
 
         assert client.get("/v1/admin/licenses").status_code == 401
         invalid_login = client.post("/v1/admin/session", json={"admin_key": "wrong-key"})
@@ -407,3 +419,55 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         logout = client.delete("/v1/admin/session")
         assert logout.status_code == 200
         assert client.get("/v1/admin/stats").status_code == 401
+
+
+def test_rejects_placeholder_configuration(monkeypatch):
+    from app.crypto import validate_configuration
+
+    monkeypatch.setenv("LICENSE_ADMIN_KEY", "CAMBIA_CON_UNA_CHIAVE_DI_ESEMPIO")
+    with pytest.raises(RuntimeError, match="LICENSE_ADMIN_KEY"):
+        validate_configuration()
+
+
+def test_request_body_limit(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "request-limit.db")
+    with TestClient(main.app) as client:
+        response = client.post("/v1/activate", json={"nonce": "", "ciphertext": "a" * 17000})
+        assert response.status_code == 413
+        assert client.get("/health").status_code == 200
+
+
+
+def test_installation_receives_signed_response(tmp_path, monkeypatch):
+    import base64
+    import json
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    instance_id = "instance-signed-1234"
+    monkeypatch.setattr(main, "DB_PATH", tmp_path / "signed.db")
+    monkeypatch.setenv("LICENSE_INSTALLATION_KEYS", json.dumps({instance_id: secrets.token_hex(32)}))
+    seed = secrets.token_bytes(32)
+    monkeypatch.setenv("LICENSE_RESPONSE_SIGNING_KEY", seed.hex())
+    main.limiter.reset()
+    with TestClient(main.app) as client:
+        headers = {"X-License-Admin-Key": os.environ["LICENSE_ADMIN_KEY"]}
+        code = client.post("/v1/admin/licenses", headers=headers, json={"plan": "1M"}).json()["codes"][0]
+        request = {
+            "code": code,
+            "instance_id": instance_id,
+            "timestamp": int(time.time()),
+            "request_nonce": secrets.token_hex(16),
+        }
+        envelope = encrypt_payload(request, key_id=instance_id, operation="activate")
+        response = client.post("/v1/activate", json=envelope)
+        assert response.status_code == 200
+        result = response.json()
+        signed = json.dumps(
+            ["activate", instance_id, result["nonce"], result["ciphertext"]], separators=(",", ":")
+        ).encode("ascii")
+        Ed25519PrivateKey.from_private_bytes(seed).public_key().verify(
+            base64.urlsafe_b64decode(result["signature"]), signed
+        )
+        receipt = decrypt_payload(result, validate_freshness=False, operation="activate")
+        assert receipt["valid"]
+        assert receipt["request_nonce"] == request["request_nonce"]

@@ -10,18 +10,27 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
-from .crypto import decrypt_license_code, decrypt_payload, encrypt_license_code, encrypt_payload
+from .crypto import (
+    decrypt_license_code,
+    decrypt_payload,
+    encrypt_license_code,
+    encrypt_payload,
+    require_installation_key,
+    validate_configuration,
+)
 
 DB_PATH = Path(os.getenv("LICENSE_DB_PATH", "/data/licenses.db"))
 STATIC_PATH = Path(__file__).resolve().parent / "static"
 VALID_PLANS = {"1M": 1, "6M": 6, "12M": 12, "LIFE": None}
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 ADMIN_SESSION_COOKIE = "autify_license_admin_session"
 limiter = Limiter(key_func=get_remote_address)
 ADMIN_SESSIONS: dict[str, datetime] = {}
@@ -73,25 +82,60 @@ def initialize_database() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Valida i segreti al bootstrap, prima di accettare traffico.
-    from .crypto import _key
-    _key()
-    admin_key = os.getenv("LICENSE_ADMIN_KEY", "")
-    if len(admin_key) < 24:
-        raise RuntimeError("LICENSE_ADMIN_KEY deve contenere almeno 24 caratteri")
+    validate_configuration()
     initialize_database()
     yield
 
 
 app = FastAPI(title="Autify License Server", version=APP_VERSION, lifespan=lifespan)
+class RequestBodyLimit:
+    max_bytes = 16 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
+            await self.app(scope, receive, send)
+            return
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if len(body) + len(message["body"]) > self.max_bytes:
+                response = Response(status_code=413)
+                await response(scope, receive, send)
+                return
+            body.extend(message["body"])
+            if not message.get("more_body", False):
+                break
+
+        async def bounded_receive():
+            nonlocal body
+            if body is None:
+                return await receive()
+            message = {"type": "http.request", "body": bytes(body), "more_body": False}
+            body = None
+            return message
+
+        await self.app(scope, bounded_receive, send)
+
+
+app.add_middleware(RequestBodyLimit)
+allowed_hosts = [host.strip() for host in os.getenv("LICENSE_ALLOWED_HOSTS", "").split(",") if host.strip()]
+if allowed_hosts:
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts, www_redirect=False)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.mount("/admin", StaticFiles(directory=STATIC_PATH, html=True), name="admin")
 
 
 class Envelope(BaseModel):
-    nonce: str
-    ciphertext: str
+    nonce: str = Field(max_length=32)
+    ciphertext: str = Field(max_length=16384)
+    key_id: str | None = Field(default=None, max_length=128)
+    signature: str | None = None
 
 
 class GenerateRequest(BaseModel):
@@ -110,7 +154,7 @@ class AdminLoginRequest(BaseModel):
 
 def admin_key_is_valid(candidate: str) -> bool:
     configured = os.getenv("LICENSE_ADMIN_KEY", "")
-    return len(configured) >= 24 and bool(candidate) and secrets.compare_digest(candidate, configured)
+    return len(configured) >= 24 and bool(candidate) and secrets.compare_digest(candidate.encode("utf-8"), configured.encode("utf-8"))
 
 
 def session_digest(token: str) -> str:
@@ -197,7 +241,7 @@ def generate_code(plan: str) -> str:
 def normalize_code(code: str) -> str:
     normalized = code.strip().upper()
     parts = normalized.split("-")
-    if len(parts) != 4 or parts[0] != "AUTIFY" or parts[1] not in VALID_PLANS or checksum("-".join(parts[:3])) != parts[3]:
+    if len(parts) != 4 or parts[0] != "AUTIFY" or parts[1] not in VALID_PLANS or not parts[2].isascii() or checksum("-".join(parts[:3])) != parts[3]:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Codice licenza non valido")
     return normalized
 
@@ -213,7 +257,9 @@ def add_months(value: datetime, months: int) -> datetime:
 def consume_nonce(connection: sqlite3.Connection, nonce: str, timestamp: int) -> None:
     # BEGIN IMMEDIATE serializza check/inserimento tra processi prima di ogni altra scrittura.
     connection.execute("BEGIN IMMEDIATE")
-    connection.execute("DELETE FROM request_nonces WHERE created_at < ?", (timestamp - 600,))
+    now = int(datetime.now(timezone.utc).timestamp())
+    freshness = int(os.getenv("LICENSE_REQUEST_FRESHNESS_SECONDS", "120"))
+    connection.execute("DELETE FROM request_nonces WHERE created_at < ?", (now - freshness,))
     try:
         connection.execute("INSERT INTO request_nonces(nonce, created_at) VALUES (?, ?)", (nonce, timestamp))
     except sqlite3.IntegrityError as exc:
@@ -222,8 +268,8 @@ def consume_nonce(connection: sqlite3.Connection, nonce: str, timestamp: int) ->
 
 def public_license(row: sqlite3.Row, now: datetime) -> dict:
     expires_at = datetime.fromisoformat(row["expires_at"]) if row["expires_at"] else None
-    active = row["revoked_at"] is None and row["activated_at"] is not None and (expires_at is None or expires_at > now)
-    reason = "active" if active else "revoked" if row["revoked_at"] else "expired" if row["activated_at"] else "not_activated"
+    active = row["revoked_at"] is None and row["activated_at"] is not None and row["instance_id"] is not None and (expires_at is None or expires_at > now)
+    reason = "active" if active else "revoked" if row["revoked_at"] else "expired" if expires_at and expires_at <= now else "not_activated"
     return {
         "valid": active,
         "reason": reason,
@@ -348,7 +394,7 @@ def reveal_license_code(code_suffix: str) -> dict:
         raise HTTPException(status_code=500, detail="Codice licenza non recuperabile") from exc
     if not secrets.compare_digest(code_hash(code), row["code_hash"]):
         raise HTTPException(status_code=500, detail="Codice licenza non recuperabile")
-    return {"code": code}
+    return JSONResponse({"code": code}, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/v1/admin/stats", dependencies=[Depends(require_admin)])
@@ -413,7 +459,7 @@ def release_license(payload: CodeRequest) -> dict:
     code = normalize_code(payload.code)
     with db() as connection:
         result = connection.execute(
-            "UPDATE licenses SET instance_id = NULL, activated_at = NULL, expires_at = NULL, revoked_at = NULL WHERE code_hash = ?",
+            "UPDATE licenses SET instance_id = NULL, token_hash = NULL, revoked_at = NULL WHERE code_hash = ?",
             (code_hash(code),),
         )
         if result.rowcount == 0:
@@ -431,8 +477,7 @@ def release_license_by_suffix(code_suffix: str) -> dict:
         if len(rows) > 1:
             raise HTTPException(status_code=409, detail="Suffisso ambiguo")
         connection.execute(
-            "UPDATE licenses SET instance_id = NULL, activated_at = NULL, expires_at = NULL, "
-            "revoked_at = NULL, token_hash = NULL WHERE code_hash = ?",
+            "UPDATE licenses SET instance_id = NULL, token_hash = NULL, revoked_at = NULL WHERE code_hash = ?",
             (rows[0]["code_hash"],),
         )
     return {"status": "released"}
@@ -451,15 +496,17 @@ def delete_license(code_suffix: str, force: bool = Query(default=False)) -> dict
     return {"status": "deleted"}
 
 
-@app.post("/v1/activate", response_model=Envelope)
+@app.post("/v1/activate", response_model=Envelope, response_model_exclude_none=True)
 @limiter.limit(os.getenv("LICENSE_ACTIVATE_RATE_LIMIT", "10/minute"))
 def activate(request: Request, envelope: Envelope) -> dict:
-    payload = decrypt_payload(envelope.model_dump())
+    payload = decrypt_payload(envelope.model_dump(), operation="activate")
     code = normalize_code(str(payload.get("code", "")))
     instance_id = str(payload.get("instance_id", ""))
     if len(instance_id) < 16:
         raise HTTPException(status_code=400, detail="Identificativo istanza non valido")
 
+    key_id = envelope.key_id
+    require_installation_key(instance_id, key_id)
     now = datetime.now(timezone.utc)
     with db() as connection:
         consume_nonce(connection, payload["request_nonce"], int(payload["timestamp"]))
@@ -476,6 +523,8 @@ def activate(request: Request, envelope: Envelope) -> dict:
                     "Disattivarla dalla precedente installazione prima di procedere."
                 ),
             )
+        if row["expires_at"] and datetime.fromisoformat(row["expires_at"]) <= now:
+            raise HTTPException(status_code=403, detail="Licenza scaduta")
         opaque_token = secrets.token_urlsafe(32)
         if not row["activated_at"]:
             months = VALID_PLANS[row["plan"]]
@@ -492,15 +541,19 @@ def activate(request: Request, envelope: Envelope) -> dict:
         row = connection.execute("SELECT * FROM licenses WHERE code_hash = ?", (code_hash(code),)).fetchone()
         result = public_license(row, now)
         result["license_token"] = opaque_token
-    return encrypt_payload(result)
+    if key_id is not None:
+        result["request_nonce"] = payload["request_nonce"]
+    return encrypt_payload(result, key_id=key_id, operation="activate", sign_response=True)
 
 
-@app.post("/v1/deactivate", response_model=Envelope)
+@app.post("/v1/deactivate", response_model=Envelope, response_model_exclude_none=True)
 @limiter.limit(os.getenv("LICENSE_ACTIVATE_RATE_LIMIT", "10/minute"))
 def deactivate(request: Request, envelope: Envelope) -> dict:
-    payload = decrypt_payload(envelope.model_dump())
+    payload = decrypt_payload(envelope.model_dump(), operation="deactivate")
     instance_id = str(payload.get("instance_id", ""))
     token = str(payload.get("license_token", ""))
+    key_id = envelope.key_id
+    require_installation_key(instance_id, key_id)
     now = datetime.now(timezone.utc)
     with db() as connection:
         consume_nonce(connection, payload["request_nonce"], int(payload["timestamp"]))
@@ -508,25 +561,28 @@ def deactivate(request: Request, envelope: Envelope) -> dict:
         row = connection.execute(
             "SELECT * FROM licenses WHERE token_hash = ?", (token_digest,)
         ).fetchone()
-        if row is None or row["instance_id"] != instance_id:
+        if row is None or row["instance_id"] != instance_id or row["revoked_at"]:
             result = {"valid": False, "reason": "unauthorized", "server_time": now.isoformat()}
         else:
             connection.execute(
-                "UPDATE licenses SET instance_id = NULL, activated_at = NULL, "
-                "expires_at = NULL, token_hash = NULL, revoked_at = NULL "
+                "UPDATE licenses SET instance_id = NULL, token_hash = NULL "
                 "WHERE token_hash = ?",
                 (token_digest,),
             )
             result = {"valid": True, "reason": "deactivated", "server_time": now.isoformat()}
-    return encrypt_payload(result)
+    if key_id is not None:
+        result["request_nonce"] = payload["request_nonce"]
+    return encrypt_payload(result, key_id=key_id, operation="deactivate", sign_response=True)
 
 
-@app.post("/v1/validate", response_model=Envelope)
+@app.post("/v1/validate", response_model=Envelope, response_model_exclude_none=True)
 @limiter.limit(os.getenv("LICENSE_VALIDATE_RATE_LIMIT", "60/minute"))
 def validate(request: Request, envelope: Envelope) -> dict:
-    payload = decrypt_payload(envelope.model_dump())
+    payload = decrypt_payload(envelope.model_dump(), operation="validate")
     instance_id = str(payload.get("instance_id", ""))
     token = str(payload.get("license_token", ""))
+    key_id = envelope.key_id
+    require_installation_key(instance_id, key_id)
     now = datetime.now(timezone.utc)
     with db() as connection:
         consume_nonce(connection, payload["request_nonce"], int(payload["timestamp"]))
@@ -539,4 +595,6 @@ def validate(request: Request, envelope: Envelope) -> dict:
             result = {"valid": False, "reason": "license_not_found", "server_time": now.isoformat()}
         else:
             result = public_license(row, now)
-    return encrypt_payload(result)
+    if key_id is not None:
+        result["request_nonce"] = payload["request_nonce"]
+    return encrypt_payload(result, key_id=key_id, operation="validate", sign_response=True)
