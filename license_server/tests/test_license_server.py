@@ -361,8 +361,8 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         assert dashboard.status_code == 200
         assert "Gestione licenze" in dashboard.text
         assert "app-version" in dashboard.text
-        assert client.get("/health").json() == {"status": "ok", "version": "1.2.1"}
-        assert client.get("/openapi.json").json()["info"]["version"] == "1.2.1"
+        assert client.get("/health").json() == {"status": "ok", "version": "1.3.0"}
+        assert client.get("/openapi.json").status_code == 404
 
         assert client.get("/v1/admin/licenses").status_code == 401
         invalid_login = client.post("/v1/admin/session", json={"admin_key": "wrong-key"})
@@ -388,6 +388,12 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         assert listed.status_code == 200
         assert listed.json()["total"] == 1
         assert listed.json()["licenses"][0] == {
+            "id": listed.json()["licenses"][0]["id"],
+            "last_seen_at": None,
+            "last_seen_ip": None,
+            "client_version": None,
+            "features": [],
+            "max_users": None,
             "code_suffix": suffix,
             "plan": "6M",
             "customer": "Azienda Demo",
@@ -403,6 +409,7 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         assert client.get("/v1/admin/stats").json() == {
             "total": 1,
             "not_activated": 1,
+            "released": 0,
             "active": 0,
             "expired": 0,
             "revoked": 0,
@@ -412,6 +419,8 @@ def test_admin_dashboard_session_listing_stats_and_actions(tmp_path, monkeypatch
         assert revoked.status_code == 200
         assert client.get("/v1/admin/stats").json()["revoked"] == 1
 
+        assert client.post(f"/v1/admin/licenses/{suffix}/release").status_code == 409
+        assert client.post(f"/v1/admin/licenses/{suffix}/unrevoke").status_code == 200
         released = client.post(f"/v1/admin/licenses/{suffix}/release")
         assert released.status_code == 200
         assert client.get(f"/v1/admin/licenses/{suffix}").json()["status"] == "not_activated"

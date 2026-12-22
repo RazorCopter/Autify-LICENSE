@@ -5,256 +5,98 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Autify · Licenze</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --primary: #1565c0;
-      --primary-dark: #0d47a1;
-      --ink: #172033;
-      --muted: #64748b;
-      --background: #f4f7fb;
-      --surface: #fff;
-      --border: #e2e8f0;
-      --danger: #c62828;
-      --success: #147d4f;
-      --warning: #a05a00;
-      --shadow: 0 14px 40px rgba(24, 52, 92, .08);
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--background); }
-    button, input, select { font: inherit; }
-    button { cursor: pointer; }
-    .hidden { display: none !important; }
-    .login { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 0, #dcecff 0, transparent 36%), var(--background); }
-    .login-card { width: min(430px, 100%); padding: 36px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }
-    .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 750; }
-    .logo { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, var(--primary), #42a5f5); }
-    .brand-copy { display: flex; align-items: center; gap: 9px; }
-    .version { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid #bfdbfe; border-radius: 999px; color: var(--primary-dark); background: #eff6ff; font-size: 12px; font-weight: 750; line-height: 1.2; }
-    h1 { margin: 22px 0 8px; font-size: 28px; }
-    h2 { margin: 0; font-size: 21px; }
-    p { color: var(--muted); }
-    label { display: block; margin-bottom: 7px; font-weight: 650; }
-    input, select { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; color: var(--ink); background: #fff; outline: none; }
-    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(21, 101, 192, .12); }
-    .field { margin: 17px 0; }
-    .btn { border: 0; border-radius: 10px; padding: 10px 15px; font-weight: 700; color: #fff; background: var(--primary); }
-    .btn:hover { background: var(--primary-dark); }
-    .btn:disabled { opacity: .55; cursor: wait; }
-    .btn.secondary { color: var(--ink); border: 1px solid var(--border); background: #fff; }
-    .btn.secondary:hover { background: #f8fafc; }
-    .btn.danger { color: var(--danger); border: 1px solid #fecaca; background: #fff5f5; }
-    .btn.danger:hover { background: #fee2e2; }
-    .btn.small { padding: 7px 10px; font-size: 13px; }
-    .wide { width: 100%; }
-    .error { min-height: 21px; color: var(--danger); }
-    header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: 14px max(24px, calc((100vw - 1280px) / 2)); border-bottom: 1px solid var(--border); background: rgba(255, 255, 255, .94); backdrop-filter: blur(12px); }
-    main { width: min(1280px, calc(100% - 40px)); margin: 30px auto 60px; }
-    .headline { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
-    .headline h1 { margin: 0; }
-    .headline p { margin: 4px 0 0; }
-    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 22px; }
-    .stat, .panel { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 24px rgba(24, 52, 92, .04); }
-    .stat { padding: 18px; }
-    .stat span { display: block; color: var(--muted); font-size: 13px; }
-    .stat strong { display: block; margin-top: 3px; font-size: 29px; }
-    .panel { padding: 22px; margin-bottom: 22px; }
-    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-    .grid { display: grid; grid-template-columns: 1fr 1.8fr .8fr auto; gap: 14px; align-items: end; }
-    .grid .field { margin: 0; }
-    .filters { display: grid; grid-template-columns: 1.2fr .8fr .8fr auto; gap: 12px; align-items: end; }
-    .filters .field { margin: 0; }
-    .generated { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); }
-    .code-line { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
-    code { flex: 1; overflow-wrap: anywhere; padding: 10px; border-radius: 8px; color: #0d47a1; background: #eef6ff; font-weight: 700; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
-    th, td { padding: 13px 11px; border-bottom: 1px solid var(--border); text-align: left; }
-    th { color: var(--muted); font-size: 12px; letter-spacing: .03em; text-transform: uppercase; }
-    tbody tr:hover { background: #f8fafc; }
-    .badge { display: inline-block; padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 750; background: #edf2f7; }
-    .badge.active { color: var(--success); background: #e6f6ef; }
-    .badge.revoked, .badge.expired { color: var(--danger); background: #ffeded; }
-    .badge.not_activated { color: var(--warning); background: #fff4df; }
-    .actions { display: flex; gap: 7px; }
-    .license-code { display: flex; align-items: center; gap: 8px; min-width: 205px; }
-    .license-code strong { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-    .unavailable { color: var(--muted); font-size: 12px; }
-    .empty { padding: 28px; text-align: center; color: var(--muted); }
-    .toast { position: fixed; right: 22px; bottom: 22px; z-index: 10; max-width: 390px; padding: 13px 17px; border-radius: 10px; color: #fff; background: #172033; box-shadow: var(--shadow); }
-    @media (max-width: 900px) { .stats { grid-template-columns: repeat(2, 1fr); } .grid, .filters { grid-template-columns: 1fr 1fr; } }
-    @media (max-width: 560px) { main { width: min(100% - 24px, 1280px); margin-top: 18px; } header { padding: 12px; } .brand-copy > span:first-child { display: none; } .headline { align-items: start; flex-direction: column; } .stats, .grid, .filters { grid-template-columns: 1fr; } .panel { padding: 16px; } }
-  </style>
+  <link rel="stylesheet" href="/admin/styles.css">
 </head>
 <body>
   <section id="login" class="login">
-    <form id="loginForm" class="login-card">
-      <div class="brand"><span class="logo">A</span><span class="brand-copy"><span>Autify License</span><span class="version app-version">v…</span></span></div>
+    <form id="loginForm" class="card login-card">
+      <div class="brand"><span class="logo">A</span><span>Autify License</span><span class="version app-version">v…</span></div>
       <h1>Area amministrativa</h1>
-      <p>Inserisci la chiave amministrativa. La chiave viene inviata al server una sola volta e non viene salvata nel browser.</p>
-      <div class="field"><label for="adminKey">Chiave amministrativa</label><input id="adminKey" name="adminKey" type="password" autocomplete="current-password" required autofocus></div>
+      <p class="muted">La chiave viene inviata al server una sola volta e non viene salvata nel browser.</p>
+      <label>Chiave amministrativa<input id="adminKey" type="password" autocomplete="current-password" required autofocus></label>
       <div id="loginError" class="error" role="alert"></div>
       <button class="btn wide" type="submit">Accedi</button>
     </form>
   </section>
 
   <div id="app" class="hidden">
-    <header><div class="brand"><span class="logo">A</span><span class="brand-copy"><span>Gestione licenze</span><span class="version app-version">v…</span></span></div><button id="logout" class="btn secondary">Esci</button></header>
+    <header>
+      <div class="brand"><span class="logo">A</span><span>Gestione licenze</span><span class="version app-version">v…</span></div>
+      <div class="row">
+        <a class="btn ghost" href="/v1/admin/backup" download>Scarica backup</a>
+        <button id="refresh" class="btn ghost" type="button">Aggiorna</button>
+        <button id="logout" class="btn ghost" type="button">Esci</button>
+      </div>
+    </header>
+    <nav id="tabs">
+      <button type="button" data-tab="licenses" class="on">Licenze</button>
+      <button type="button" data-tab="renewals">Rinnovi</button>
+      <button type="button" data-tab="customers">Clienti</button>
+      <button type="button" data-tab="activity">Attività <span id="alertCount" class="pill hidden"></span></button>
+    </nav>
     <main>
-      <div class="headline"><div><h1>Licenze Autify</h1><p>Crea, consulta e gestisci le licenze dei clienti.</p></div><button id="refresh" class="btn secondary">Aggiorna</button></div>
-      <section class="stats" aria-label="Statistiche">
-        <div class="stat"><span>Totali</span><strong id="statTotal">—</strong></div>
-        <div class="stat"><span>Attive</span><strong id="statActive">—</strong></div>
-        <div class="stat"><span>Da attivare</span><strong id="statPending">—</strong></div>
-        <div class="stat"><span>Scadute</span><strong id="statExpired">—</strong></div>
-        <div class="stat"><span>Revocate</span><strong id="statRevoked">—</strong></div>
-      </section>
+      <div data-view="licenses">
+        <section id="stats" class="stats" aria-label="Filtra per stato"></section>
+        <details class="card">
+          <summary>Genera nuove licenze</summary>
+          <form id="generateForm" class="grid">
+            <label>Durata<select id="plan"><option value="1M">1 mese</option><option value="6M">6 mesi</option><option value="12M" selected>12 mesi</option><option value="LIFE">A vita</option></select></label>
+            <label class="grow">Azienda / cliente<input id="customer" maxlength="200" required pattern=".*\S.*" placeholder="Ragione sociale" list="customerNames"></label>
+            <label>Quantità<input id="quantity" type="number" min="1" max="100" value="1" required></label>
+            <label class="grow">Moduli abilitati (facoltativo)<input id="features" placeholder="es. report, ia"></label>
+            <label>Max utenti<input id="maxUsers" type="number" min="1" placeholder="Illimitati"></label>
+            <button class="btn" type="submit">Genera</button>
+          </form>
+          <datalist id="customerNames"></datalist>
+          <div id="generated" class="hidden">
+            <div class="row between"><strong>Codici generati</strong>
+              <div class="row"><button id="copyAll" type="button" class="btn ghost small">Copia tutti</button><button id="copyMail" type="button" class="btn ghost small">Copia testo email</button><button id="downloadCodes" type="button" class="btn ghost small">Scarica CSV</button></div>
+            </div>
+            <div id="generatedCodes"></div>
+          </div>
+        </details>
+        <section class="card">
+          <div class="grid">
+            <label class="grow">Cerca<input id="search" type="search" placeholder="Azienda, suffisso o ID istanza"></label>
+            <label>Durata<select id="filterPlan"><option value="">Tutte</option><option value="1M">1 mese</option><option value="6M">6 mesi</option><option value="12M">12 mesi</option><option value="LIFE">A vita</option></select></label>
+            <button id="exportList" class="btn ghost" type="button">Esporta CSV</button>
+          </div>
+          <table class="list">
+            <thead><tr>
+              <th><button type="button" data-sort="code_suffix">Codice</button></th>
+              <th><button type="button" data-sort="customer">Azienda</button></th>
+              <th><button type="button" data-sort="plan">Piano</button></th>
+              <th><button type="button" data-sort="status">Stato</button></th>
+              <th><button type="button" data-sort="expires_at">Scadenza</button></th>
+              <th><button type="button" data-sort="last_seen_at">Ultimo contatto</button></th>
+              <th></th>
+            </tr></thead>
+            <tbody id="licenseRows"></tbody>
+          </table>
+          <div id="empty" class="empty hidden">Nessuna licenza trovata.</div>
+          <div class="row between pager"><span id="resultCount" class="muted"></span><div class="row"><button id="prev" type="button" class="btn ghost small">Precedenti</button><span id="pageInfo"></span><button id="next" type="button" class="btn ghost small">Successive</button></div></div>
+        </section>
+      </div>
 
-      <section class="panel">
-        <div class="panel-head"><h2>Genera licenze</h2></div>
-        <form id="generateForm" class="grid">
-          <div class="field"><label for="plan">Durata</label><select id="plan"><option value="1M">1 mese</option><option value="6M">6 mesi</option><option value="12M">12 mesi</option><option value="LIFE">A vita</option></select></div>
-          <div class="field"><label for="customer">Azienda / cliente</label><input id="customer" maxlength="200" required placeholder="Ragione sociale"></div>
-          <div class="field"><label for="quantity">Quantità</label><input id="quantity" type="number" min="1" max="100" value="1" required></div>
-          <button class="btn" type="submit">Genera</button>
-        </form>
-        <div id="generated" class="generated hidden"><strong>Codici generati</strong><div id="generatedCodes"></div></div>
-      </section>
+      <div data-view="renewals" class="hidden">
+        <section class="card"><h2>Scadenze dei prossimi 12 mesi</h2><div id="timeline" class="timeline"></div></section>
+        <section class="card"><h2>Clienti che non si collegano</h2><p class="muted">Licenze attive senza contatto da oltre 14 giorni.</p><div id="silent"></div></section>
+      </div>
 
-      <section class="panel">
-        <div class="panel-head"><h2>Elenco licenze</h2><span id="resultCount"></span></div>
-        <form id="filterForm" class="filters">
-          <div class="field"><label for="filterCustomer">Cerca azienda</label><input id="filterCustomer" placeholder="Tutte le aziende"></div>
-          <div class="field"><label for="filterPlan">Durata</label><select id="filterPlan"><option value="">Tutte</option><option value="1M">1 mese</option><option value="6M">6 mesi</option><option value="12M">12 mesi</option><option value="LIFE">A vita</option></select></div>
-          <div class="field"><label for="filterStatus">Stato</label><select id="filterStatus"><option value="">Tutti</option><option value="active">Attiva</option><option value="not_activated">Da attivare</option><option value="expired">Scaduta</option><option value="revoked">Revocata</option></select></div>
-          <button class="btn secondary" type="submit">Filtra</button>
-        </form>
-        <div class="table-wrap"><table><thead><tr><th>Codice</th><th>Azienda</th><th>Piano</th><th>Stato</th><th>Creata</th><th>Scadenza</th><th>Istanza</th><th>Azioni</th></tr></thead><tbody id="licenseRows"></tbody></table><div id="empty" class="empty hidden">Nessuna licenza trovata.</div></div>
-      </section>
+      <div data-view="customers" class="hidden">
+        <section class="card"><div class="row between"><h2>Clienti</h2><button id="newCustomer" type="button" class="btn small">Nuovo cliente</button></div><div id="customers"></div></section>
+      </div>
+
+      <div data-view="activity" class="hidden">
+        <section class="card"><h2>Radar anomalie</h2><p class="muted">Possibili condivisioni o clonazioni negli ultimi 30 giorni.</p><div id="anomalies"></div></section>
+        <section class="card"><h2>Registro eventi</h2><div id="events"></div></section>
+      </div>
     </main>
   </div>
-  <div id="toast" class="toast hidden" role="status"></div>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
-    const statusLabels = { active: "Attiva", not_activated: "Da attivare", expired: "Scaduta", revoked: "Revocata" };
-    const planLabels = { "1M": "1 mese", "6M": "6 mesi", "12M": "12 mesi", LIFE: "A vita" };
-    const revealedCodes = new Map();
-    let currentLicenses = [];
-
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
-    }
-
-    async function api(path, options = {}) {
-      const response = await fetch(path, { credentials: "same-origin", ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
-      if (response.status === 401) showLogin();
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(body.detail || `Errore HTTP ${response.status}`);
-      return body;
-    }
-
-    async function loadVersion() {
-      try {
-        const response = await fetch("/health", { cache: "no-store" });
-        if (!response.ok) throw new Error();
-        const health = await response.json();
-        document.querySelectorAll(".app-version").forEach((element) => { element.textContent = `v${health.version || "?"}`; });
-      } catch {
-        document.querySelectorAll(".app-version").forEach((element) => { element.textContent = "v?"; });
-      }
-    }
-
-    function showLogin(message = "") { revealedCodes.clear(); currentLicenses = []; $("app").classList.add("hidden"); $("login").classList.remove("hidden"); $("loginError").textContent = message; }
-    function showApp() { $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
-    function toast(message) { $("toast").textContent = message; $("toast").classList.remove("hidden"); clearTimeout(window.toastTimer); window.toastTimer = setTimeout(() => $("toast").classList.add("hidden"), 3200); }
-    function date(value) { if (!value) return "—"; return new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
-
-    function renderLicenses() {
-      $("licenseRows").innerHTML = currentLicenses.map((license) => {
-        const code = revealedCodes.get(license.code_suffix);
-        const codeControls = license.code_available
-          ? code
-            ? `<button class="btn secondary small" data-action="hide" data-suffix="${escapeHtml(license.code_suffix)}">Nascondi</button><button class="btn secondary small" data-action="copy-code" data-suffix="${escapeHtml(license.code_suffix)}">Copia</button>`
-            : `<button class="btn secondary small" data-action="reveal" data-suffix="${escapeHtml(license.code_suffix)}">Mostra</button>`
-          : `<span class="unavailable" title="Licenza creata prima dell'archiviazione cifrata dei codici">Non disponibile</span>`;
-        return `<tr>
-          <td><div class="license-code"><strong>${escapeHtml(code || `••••-${license.code_suffix}`)}</strong>${codeControls}</div></td><td>${escapeHtml(license.customer || "—")}</td><td>${escapeHtml(planLabels[license.plan])}</td>
-          <td><span class="badge ${escapeHtml(license.status)}">${escapeHtml(statusLabels[license.status])}</span></td><td>${date(license.created_at)}</td><td>${license.plan === "LIFE" ? "Mai" : date(license.expires_at)}</td>
-          <td title="${escapeHtml(license.instance_id || "")}">${escapeHtml(license.instance_id ? license.instance_id.slice(0, 12) + "…" : "—")}</td>
-          <td><div class="actions">${license.status !== "revoked" ? `<button class="btn danger small" data-action="revoke" data-suffix="${escapeHtml(license.code_suffix)}">Revoca</button>` : ""}${license.status !== "not_activated" ? `<button class="btn secondary small" data-action="release" data-suffix="${escapeHtml(license.code_suffix)}">Rilascia</button>` : ""}<button class="btn danger small" data-action="delete" data-suffix="${escapeHtml(license.code_suffix)}" data-status="${escapeHtml(license.status)}">Elimina</button></div></td>
-        </tr>`;
-      }).join("");
-    }
-
-    async function loadStats() {
-      const data = await api("/v1/admin/stats");
-      $("statTotal").textContent = data.total; $("statActive").textContent = data.active; $("statPending").textContent = data.not_activated; $("statExpired").textContent = data.expired; $("statRevoked").textContent = data.revoked;
-    }
-
-    async function loadLicenses() {
-      const params = new URLSearchParams();
-      if ($("filterCustomer").value.trim()) params.set("customer", $("filterCustomer").value.trim());
-      if ($("filterPlan").value) params.set("plan", $("filterPlan").value);
-      if ($("filterStatus").value) params.set("status", $("filterStatus").value);
-      const data = await api(`/v1/admin/licenses?${params}`);
-      currentLicenses = data.licenses;
-      $("resultCount").textContent = `${data.total} risultat${data.total === 1 ? "o" : "i"}`;
-      $("empty").classList.toggle("hidden", data.total !== 0);
-      renderLicenses();
-    }
-
-    async function refresh() { await Promise.all([loadStats(), loadLicenses()]); }
-
-    $("loginForm").addEventListener("submit", async (event) => {
-      event.preventDefault(); $("loginError").textContent = "";
-      const button = event.submitter; button.disabled = true;
-      try { await api("/v1/admin/session", { method: "POST", body: JSON.stringify({ admin_key: $("adminKey").value }) }); $("adminKey").value = ""; showApp(); await refresh(); }
-      catch (error) { showLogin(error.message); }
-      finally { button.disabled = false; }
-    });
-
-    $("generateForm").addEventListener("submit", async (event) => {
-      event.preventDefault(); const button = event.submitter; button.disabled = true;
-      try {
-        const data = await api("/v1/admin/licenses", { method: "POST", body: JSON.stringify({ plan: $("plan").value, customer: $("customer").value.trim(), quantity: Number($("quantity").value) }) });
-        $("generatedCodes").innerHTML = data.codes.map((code) => `<div class="code-line"><code>${escapeHtml(code)}</code><button class="btn secondary small" type="button" data-copy="${escapeHtml(code)}">Copia</button></div>`).join("");
-        $("generated").classList.remove("hidden"); toast("Licenze generate"); await refresh();
-      } catch (error) { toast(error.message); } finally { button.disabled = false; }
-    });
-
-    $("generatedCodes").addEventListener("click", async (event) => { const button = event.target.closest("[data-copy]"); if (!button) return; await navigator.clipboard.writeText(button.dataset.copy); toast("Codice copiato"); });
-    $("filterForm").addEventListener("submit", async (event) => { event.preventDefault(); try { await loadLicenses(); } catch (error) { toast(error.message); } });
-    $("licenseRows").addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-action]"); if (!button) return;
-      const action = button.dataset.action;
-      const suffix = button.dataset.suffix;
-      if (action === "hide") { revealedCodes.delete(suffix); renderLicenses(); return; }
-      if (action === "copy-code") { await navigator.clipboard.writeText(revealedCodes.get(suffix)); toast("Codice copiato"); return; }
-      button.disabled = true;
-      try {
-        if (action === "reveal") {
-          const data = await api(`/v1/admin/licenses/${encodeURIComponent(suffix)}/code`);
-          revealedCodes.set(suffix, data.code); renderLicenses(); return;
-        }
-        if (action === "delete") {
-          if (!confirm(`Eliminare definitivamente la licenza ••••-${suffix}? L'operazione non può essere annullata.`)) return;
-          const active = button.dataset.status === "active";
-          if (active && !confirm("ATTENZIONE: la licenza è attiva. Confermi una seconda volta l'eliminazione permanente?")) return;
-          await api(`/v1/admin/licenses/${encodeURIComponent(suffix)}${active ? "?force=true" : ""}`, { method: "DELETE" });
-          revealedCodes.delete(suffix); toast("Licenza eliminata definitivamente"); await refresh(); return;
-        }
-        const verb = action === "revoke" ? "revocare" : "rilasciare";
-        if (!confirm(`Vuoi davvero ${verb} la licenza ••••-${suffix}?`)) return;
-        await api(`/v1/admin/licenses/${encodeURIComponent(suffix)}/${action}`, { method: "POST" }); toast("Operazione completata"); await refresh();
-      }
-      catch (error) { toast(error.message); } finally { button.disabled = false; }
-    });
-    $("refresh").addEventListener("click", async () => { try { await refresh(); toast("Dati aggiornati"); } catch (error) { toast(error.message); } });
-    $("logout").addEventListener("click", async () => { await api("/v1/admin/session", { method: "DELETE" }).catch(() => {}); showLogin(); });
-
-    loadVersion();
-    (async () => { try { await api("/v1/admin/session"); showApp(); await refresh(); } catch { showLogin(); } })();
-  </script>
+  <dialog id="drawer" class="drawer" aria-label="Dettaglio licenza"></dialog>
+  <dialog id="modal" class="modal"></dialog>
+  <div id="toast" class="toast" role="status" popover="manual"></div>
+  <script src="/admin/app.js"></script>
 </body>
 </html>
