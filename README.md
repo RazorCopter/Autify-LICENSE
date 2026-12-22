@@ -51,15 +51,20 @@ https://licenze.ghome.it/admin/
 
 Consente di:
 
-- consultare i contatori e l'elenco delle licenze;
-- filtrare per azienda, piano e stato;
-- generare licenze da 1, 6 o 12 mesi oppure a vita;
-- mostrare, nascondere e copiare i codici generati dal server a partire dalla versione 1.2.0;
-- revocare, rilasciare o eliminare definitivamente una licenza.
+- consultare i contatori (cliccabili come filtri), cercare per azienda, suffisso o istanza, ordinare e sfogliare l'elenco;
+- generare licenze da 1, 6 o 12 mesi oppure a vita, con moduli abilitati e numero massimo di utenti facoltativi;
+- copiare tutti i codici, il testo email o un CSV; esportare l'elenco in CSV;
+- aprire la scheda di una licenza per mostrare il codice, estendere la scadenza, rilasciare, revocare, annullare la revoca o eliminare, con la cronologia degli eventi;
+- vedere le scadenze dei prossimi 12 mesi e i clienti attivi che non si collegano da oltre 14 giorni;
+- gestire l'anagrafica clienti;
+- controllare il radar anomalie e il registro eventi;
+- scaricare un backup del database.
 
 I nuovi codici completi sono conservati cifrati con AES-256-GCM e sono recuperabili esclusivamente da un amministratore autenticato. L'hash continua a essere usato per la validazione. Le licenze create prima della versione 1.2.0 conservano soltanto hash e suffisso, quindi il loro codice completo non e' recuperabile. Gli elenchi e i dettagli API non espongono mai il codice: indicano soltanto `code_available`, mentre il recupero avviene tramite un endpoint amministrativo dedicato.
 
-L'eliminazione e' permanente. Per evitare operazioni accidentali, una licenza attiva richiede una seconda conferma nella dashboard e il parametro esplicito `force=true` nell'API.
+L'eliminazione e' permanente. La dashboard chiede di scrivere il nome dell'azienda; per una licenza attiva l'API richiede anche `force=true`.
+
+Il rilascio libera l'installazione ma **non** annulla una revoca: per quella c'e' un'azione dedicata. Una licenza rilasciata compare come "Rilasciata" e la scadenza continua a decorrere.
 
 Le sessioni della dashboard sono conservate in memoria. Un riavvio del container disconnette gli amministratori senza influire sulle licenze. E' comunque raccomandato proteggere `/admin/` con Cloudflare Access, VPN o un controllo equivalente a livello di reverse proxy.
 
@@ -77,6 +82,9 @@ Gli endpoint amministrativi continuano ad accettare l'header `X-License-Admin-Ke
 
 - `GET /health`: health check pubblico.
 - `POST /v1/admin/licenses`: crea una licenza, richiede header `X-License-Admin-Key`.
+- Le rotte `/v1/admin/licenses/{ref}` accettano l'ID univoco della licenza oppure il suffisso di 6 caratteri, se non ambiguo.
+- `POST /v1/admin/licenses/{ref}/unrevoke`, `/extend` (`{"months": 12}`) e `PUT /entitlements` (`{"features": [], "max_users": null}`).
+- `GET /v1/admin/events`, `/anomalies`, `/customers`, `/backup`; `PUT /v1/admin/customers`.
 - `GET /v1/admin/licenses/{code_suffix}/code`: recupera il codice completo cifrato a riposo, se disponibile.
 - `DELETE /v1/admin/licenses/{code_suffix}`: elimina definitivamente una licenza; richiede `force=true` se attiva.
 - `POST /v1/admin/licenses/revoke`: revoca una licenza, richiede lo stesso header.
@@ -96,11 +104,33 @@ python -m pytest tests -q
 
 ## Backup
 
-Il database si trova nel volume Docker `autify_license_data` al percorso `/data/licenses.db`. Effettuare backup regolari del volume. Per una copia consistente, fermare brevemente il container o usare gli strumenti SQLite appropriati.
+Il database si trova nel volume Docker `autify_license_data` al percorso `/data/licenses.db`. Il server crea una copia consistente al giorno in `/data/backups` e conserva le ultime `LICENSE_BACKUP_KEEP` (14). Il pulsante "Scarica backup" ne crea una aggiornata. Le copie nello stesso volume non proteggono dalla perdita del volume: portarle anche altrove. Conservare a parte `LICENSE_CODE_STORAGE_KEY`, senza la quale i codici salvati non sono leggibili.
+
+## Chiave di archiviazione dei codici
+
+Impostare `LICENSE_CODE_STORAGE_KEY` prima di ruotare la chiave amministrativa. Se i codici esistenti sono cifrati con un'altra chiave, ricifrarli:
+
+```bash
+docker compose exec -e LICENSE_OLD_CODE_STORAGE_KEY=<vecchia> -e LICENSE_CODE_STORAGE_KEY=<nuova> autify-license-server python -m app.rekey
+```
+
+Poi impostare la nuova chiave in `.env` e riavviare. Se finora la variabile era vuota, la vecchia chiave e' `LICENSE_ADMIN_KEY`.
+
+## Indirizzo reale dei client
+
+I limiti di accesso, attivazione e validazione si applicano per indirizzo IP. Dietro un reverse proxy impostare `FORWARDED_ALLOW_IPS` con l'IP da cui il proxy raggiunge il container, altrimenti tutti i client risultano uno solo. Non usare `*` se la porta e' raggiungibile senza passare dal proxy.
+
+## Avvisi di scadenza
+
+Configurare `LICENSE_ALERT_WEBHOOK_URL` (POST JSON) e/o le variabili SMTP (STARTTLS). Un controllo orario invia un avviso per ogni soglia di `LICENSE_ALERT_DAYS`.
+
+## Moduli, limiti e versione client
+
+Se una licenza ha moduli o un numero massimo di utenti, le risposte di attivazione e validazione includono `features` e `max_users`; altrimenti il formato e' invariato. L'applicazione cliente deve leggerli per farli rispettare. Se la richiesta contiene `app_version`, il server la mostra nella scheda della licenza.
 
 ## Credenziali per installazione
 
-Il server 1.2.1 supporta client aggiornati con credenziali individuali e risposte firmate. Configurare `LICENSE_INSTALLATION_KEYS` come oggetto JSON con nome uguale a `instance_id` e un segreto casuale distinto per valore. Impostare `LICENSE_RESPONSE_SIGNING_KEY` con un seed Ed25519 di 32 byte in esadecimale e distribuire ai client la sola chiave pubblica. Configurare `LICENSE_ALLOW_SHARED_SECRET=false` dopo la migrazione di tutti i client per rifiutare il formato precedente.
+Il server supporta (dalla 1.2.1) client aggiornati con credenziali individuali e risposte firmate. Configurare `LICENSE_INSTALLATION_KEYS` come oggetto JSON con nome uguale a `instance_id` e un segreto casuale distinto per valore. Impostare `LICENSE_RESPONSE_SIGNING_KEY` con un seed Ed25519 di 32 byte in esadecimale e distribuire ai client la sola chiave pubblica. Configurare `LICENSE_ALLOW_SHARED_SECRET=false` dopo la migrazione di tutti i client per rifiutare il formato precedente.
 
 Il formato aggiornato aggiunge `key_id` all?envelope. La chiave AES ? SHA-256 del segreto UTF-8. Il dato autenticato aggiuntivo AES-GCM ? il JSON compatto ASCII di `[direction, operation, key_id]`, con direzione `request` o `response` e operazione `activate`, `validate` o `deactivate`. La risposta ha una `signature` Ed25519 in Base64 URL-safe sul JSON compatto ASCII di `[operation, key_id, nonce, ciphertext]`. Il client verifica la firma e confronta il `request_nonce` decifrato con quello della richiesta in corso.
 

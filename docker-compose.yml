@@ -18,6 +18,17 @@ services:
       - LICENSE_REQUEST_FRESHNESS_SECONDS=${LICENSE_REQUEST_FRESHNESS_SECONDS:-120}
       - LICENSE_ACTIVATE_RATE_LIMIT=${LICENSE_ACTIVATE_RATE_LIMIT:-10/minute}
       - LICENSE_VALIDATE_RATE_LIMIT=${LICENSE_VALIDATE_RATE_LIMIT:-60/minute}
+      - LICENSE_BACKUP_KEEP=${LICENSE_BACKUP_KEEP:-14}
+      - LICENSE_ALERT_DAYS=${LICENSE_ALERT_DAYS:-30,7,1}
+      - LICENSE_ALERT_WEBHOOK_URL=${LICENSE_ALERT_WEBHOOK_URL:-}
+      - LICENSE_ALERT_EMAIL_TO=${LICENSE_ALERT_EMAIL_TO:-}
+      - LICENSE_SMTP_HOST=${LICENSE_SMTP_HOST:-}
+      - LICENSE_SMTP_PORT=${LICENSE_SMTP_PORT:-587}
+      - LICENSE_SMTP_FROM=${LICENSE_SMTP_FROM:-}
+      - LICENSE_SMTP_USER=${LICENSE_SMTP_USER:-}
+      - LICENSE_SMTP_PASSWORD=${LICENSE_SMTP_PASSWORD:-}
+      - LICENSE_ENABLE_DOCS=${LICENSE_ENABLE_DOCS:-false}
+      - FORWARDED_ALLOW_IPS=${FORWARDED_ALLOW_IPS:-127.0.0.1}
       - LICENSE_DB_PATH=/data/licenses.db
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
@@ -30,4 +41,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  autify_license_data:
+  autify_license_data:
